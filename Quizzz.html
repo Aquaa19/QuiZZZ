@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom styles for the borders */
+        .correct-answer {
+            border: 3px solid #10B981; /* green-500 */
+        }
+        .wrong-answer {
+            border: 3px solid #EF4444; /* red-500 */
+        }
+        .correct-answer-label {
+            background-color: #D1FAE5; /* green-100 */
+        }
+        .wrong-answer-label {
+            background-color: #FEE2E2; /* red-100 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div id="quiz-container" class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-8 transform transition-all duration-300">
+        <!-- Quiz Section -->
+        <div id="quiz-screen">
+            <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Word Processor Tables Quiz</h1>
+            <div id="progress-bar" class="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+                <div id="progress" class="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-in-out" style="width: 0%;"></div>
+            </div>
+            <div id="question-box" class="mb-6">
+                <p id="question-text" class="text-xl font-semibold text-gray-700 mb-2"></p>
+                <p id="score-text" class="text-sm text-gray-500 mb-4 text-right">Score: <span id="current-score">0</span> / 10</p>
+                <div id="options-container" class="space-y-4">
+                    <!-- Options will be dynamically inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section (initially hidden) -->
+        <div id="results-screen" class="hidden text-center">
+            <h2 class="text-3xl font-bold text-gray-800 mb-4">Quiz Complete! 🎉</h2>
+            <p id="final-score" class="text-xl text-gray-600 mb-6"></p>
+            <button id="restart-button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-xl transition-colors duration-300 transform hover:scale-105 shadow-lg">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Use a self-invoking function to prevent global scope pollution
+        (function() {
+            // State variables for the quiz
+            let currentQuestionIndex = 0;
+            let score = 0;
+
+            // DOM elements
+            const quizScreen = document.getElementById('quiz-screen');
+            const resultsScreen = document.getElementById('results-screen');
+            const questionTextElement = document.getElementById('question-text');
+            const optionsContainer = document.getElementById('options-container');
+            const finalScoreElement = document.getElementById('final-score');
+            const restartButton = document.getElementById('restart-button');
+            const progressBar = document.getElementById('progress');
+            const currentScoreElement = document.getElementById('current-score');
+
+            // Quiz data based on the provided PDF
+            const quizQuestions = [
+                {
+                    question: "What is the intersection of a row and a column called?",
+                    options: ["Cell", "Table", "Grid", "Matrix"],
+                    answer: "Cell"
+                },
+                {
+                    question: "Which of these is NOT a method for creating a table from the guide?",
+                    options: ["Using the Table Grid", "Insert Table Dialog Box", "Drawing a table", "Generating a Table from AI"],
+                    answer: "Generating a Table from AI"
+                },
+                {
+                    question: "What key do you press to move to the next cell in a table?",
+                    options: ["Enter", "Shift + Tab", "Tab", "Arrow Down"],
+                    answer: "Tab"
+                },
+                {
+                    question: "To select an entire row, where do you position the mouse pointer?",
+                    options: ["At the top edge of the first cell", "Over the resize handle", "At the left edge of the first cell", "Anywhere inside the row"],
+                    answer: "At the left edge of the first cell"
+                },
+                {
+                    question: "Which option in the AutoFit menu adjusts a table to fit the page width?",
+                    options: ["AutoFit Contents", "Fixed Column Width", "AutoFit Window", "AutoFit Page"],
+                    answer: "AutoFit Window"
+                },
+                {
+                    question: "What action is required to combine multiple adjacent cells into a single cell?",
+                    options: ["Splitting Cells", "Merging Cells", "Resizing Cells", "Formatting Cells"],
+                    answer: "Merging Cells"
+                },
+                {
+                    question: "What is the first step when you want to convert text to a table?",
+                    options: ["Select the text", "Go to Insert -> Table", "Prepare text with separators", "Click OK"],
+                    answer: "Prepare text with separators"
+                },
+                {
+                    question: "What is the manual method for changing row height and column width?",
+                    options: ["Using the Table Properties dialog box", "Dragging the border between rows/columns", "Using the AutoFit options", "Pressing Ctrl+A"],
+                    answer: "Dragging the border between rows/columns"
+                },
+                {
+                    question: "What tab contains the options to insert a row or column?",
+                    options: ["Design", "Home", "Insert", "Layout"],
+                    answer: "Layout"
+                },
+                {
+                    question: "To select all text within a single cell, you can triple-click inside the cell or use what keyboard shortcut while the cursor is in the cell?",
+                    options: ["Ctrl+B", "Ctrl+C", "Ctrl+A", "Ctrl+X"],
+                    answer: "Ctrl+A"
+                }
+            ];
+
+            // Function to load a question and its options
+            function loadQuestion() {
+                if (currentQuestionIndex < quizQuestions.length) {
+                    const currentQuestion = quizQuestions[currentQuestionIndex];
+                    questionTextElement.textContent = currentQuestion.question;
+                    optionsContainer.innerHTML = ''; // Clear previous options
+                    
+                    currentQuestion.options.forEach((option) => {
+                        const label = document.createElement('label');
+                        label.className = 'flex items-center p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors duration-200 shadow-sm';
+                        const input = document.createElement('input');
+                        input.type = 'radio';
+                        input.name = 'answer';
+                        input.value = option;
+                        input.className = 'w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 focus:ring-2';
+                        
+                        const span = document.createElement('span');
+                        span.textContent = option;
+                        span.className = 'ml-4 text-gray-700 font-medium';
+
+                        label.appendChild(input);
+                        label.appendChild(span);
+                        optionsContainer.appendChild(label);
+                    });
+                    currentScoreElement.textContent = score;
+                    updateProgressBar();
+                } else {
+                    showResults(); // End of quiz
+                }
+            }
+            
+            // Function to handle the user's choice and provide immediate feedback
+            function handleOptionClick(event) {
+                const selectedLabel = event.target.closest('label');
+                if (!selectedLabel || selectedLabel.classList.contains('correct-answer') || selectedLabel.classList.contains('wrong-answer')) return;
+                
+                // Disable all options for the current question
+                const allLabels = optionsContainer.querySelectorAll('label');
+                allLabels.forEach(label => {
+                    label.classList.remove('cursor-pointer', 'hover:bg-gray-100');
+                    label.style.pointerEvents = 'none'; // Disable clicks
+                });
+
+                const selectedOption = selectedLabel.querySelector('input');
+                const userAnswer = selectedOption.value;
+                const correctAnswer = quizQuestions[currentQuestionIndex].answer;
+                
+                // Provide visual feedback
+                if (userAnswer === correctAnswer) {
+                    score++;
+                    selectedLabel.classList.add('correct-answer', 'correct-answer-label');
+                } else {
+                    selectedLabel.classList.add('wrong-answer', 'wrong-answer-label');
+                    // Find and highlight the correct answer
+                    const correctLabel = Array.from(allLabels).find(label => 
+                        label.querySelector('input').value === correctAnswer
+                    );
+                    if (correctLabel) {
+                        correctLabel.classList.add('correct-answer', 'correct-answer-label');
+                    }
+                }
+                
+                // Move to the next question after a delay
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    loadQuestion();
+                }, 1500); // 1.5 second delay
+            }
+
+            // Function to update the progress bar
+            function updateProgressBar() {
+                const progressPercentage = (currentQuestionIndex / quizQuestions.length) * 100;
+                progressBar.style.width = `${progressPercentage}%`;
+            }
+
+            // Function to display the final results
+            function showResults() {
+                quizScreen.classList.add('hidden');
+                resultsScreen.classList.remove('hidden');
+                finalScoreElement.textContent = `You scored ${score} out of ${quizQuestions.length}!`;
+                updateProgressBar();
+            }
+
+            // Function to restart the quiz
+            function restartQuiz() {
+                currentQuestionIndex = 0;
+                score = 0;
+                resultsScreen.classList.add('hidden');
+                quizScreen.classList.remove('hidden');
+                loadQuestion();
+            }
+
+            // Add event listeners
+            optionsContainer.addEventListener('click', handleOptionClick);
+            restartButton.addEventListener('click', restartQuiz);
+
+            // Initial load
+            loadQuestion();
+        })();
+    </script>
+</body>
+</html>
